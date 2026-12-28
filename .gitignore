@@ -1,0 +1,27 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Keystores & secrets
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+.env.*
+
+# Generated Colab bundle & downloaded OFL fonts
+colab_patch.py
+app/src/main/res/font/*.ttf

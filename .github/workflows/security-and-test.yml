@@ -1,0 +1,64 @@
+name: Android Security & Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  build-test-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Download OFL fonts (Newsreader + Inter)
+        run: |
+          mkdir -p app/src/main/res/font
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader%5Bopsz%2Cwght%5D.ttf" -o app/src/main/res/font/newsreader_regular.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/newsreader/Newsreader-Italic%5Bopsz%2Cwght%5D.ttf" -o app/src/main/res/font/newsreader_italic.ttf
+          curl -fsSL "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf" -o app/src/main/res/font/inter_regular.ttf
+          cp app/src/main/res/font/inter_regular.ttf app/src/main/res/font/inter_medium.ttf
+
+      - name: Run Unit Tests, Android Lint, and Debug Build
+        run: gradle testDebugUnitTest lintDebug assembleDebug --no-daemon
+
+      - name: Generate CycloneDX SBOM (optional via syft)
+        run: |
+          if command -v syft >/dev/null 2>&1; then
+            syft dir:. -o cyclonedx-json=sbom-cyclonedx.json
+          else
+            echo "syft not installed; skipping SBOM"
+          fi
+
+      - name: Upload Reports & APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: QuietLeaf-ci-artifacts
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/reports/lint-results-debug.html
+            app/build/reports/tests/testDebugUnitTest/
+            sbom-cyclonedx.json
